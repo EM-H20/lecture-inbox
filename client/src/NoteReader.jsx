@@ -60,7 +60,7 @@ function NoteMarkdown({ text, course, definitions = '', print = false }) {
   </Markdown></div>;
 }
 
-function TranscriptExcerpt({ stamps, load }) {
+function TranscriptExcerpt({ stamps, load, print }) {
   const [state, setState] = useState({ status: 'loading' });
   useEffect(() => {
     let stopped = false;
@@ -71,7 +71,7 @@ function TranscriptExcerpt({ stamps, load }) {
   if (state.status === 'loading') return <p className="note-help" role="status">전사 원문을 불러오는 중…</p>;
   if (state.status === 'error') return <p className="message error" role="alert">전사 원문을 불러오지 못했습니다. {state.message}</p>;
   return stamps.map((stamp) => {
-    const lines = transcriptWindow(state.text, stamp);
+    const lines = print ? transcriptWindow(state.text, stamp, 0, 0) : transcriptWindow(state.text, stamp);
     return <blockquote className="note-transcript" key={stamp}>
       {lines.length ? lines.map((line) => <p key={line.stamp} className={line.hit ? 'note-hit' : ''}><time>[{line.stamp}]</time> {line.text}</p>)
         : <p>[{stamp}] 시각의 발언을 전사체에서 찾지 못했습니다.</p>}
@@ -86,9 +86,10 @@ function EmphasisItem({ item, concepts, markdown, load, print }) {
     <summary>{item.headline}</summary>
     <div>
       {linked.length ? <div><h4>정리된 강의 내용</h4>
-        {linked.map(({ number, section }) => section ? <div className="note-emphasis-concept" key={number}>{markdown(section.text)}</div>
+        {linked.map(({ number, section }) => section ? print ? <p key={number}>→ <a href={`#print-${section.id}`}>개념 {section.title}</a></p>
+          : <div className="note-emphasis-concept" key={number}>{markdown(section.text)}</div>
           : <p className="note-help" key={number}>개념 {number}을 노트에서 찾지 못했습니다. 전체 읽기에서 확인해 주세요.</p>)}</div> : null}
-      {item.stamps.length ? <div><h4>전사 원문</h4>{opened ? <TranscriptExcerpt stamps={item.stamps} load={load} /> : null}</div> : null}
+      {item.stamps.length ? <div><h4>전사 원문</h4>{opened ? <TranscriptExcerpt stamps={item.stamps} load={load} print={print} /> : null}</div> : null}
     </div>
   </details></li>;
 }
@@ -103,13 +104,14 @@ function EmphasisSection({ section, concepts, markdown, load, print = false }) {
     </div>)}</>;
 }
 
-// The PDF has no toggles, so everything a toggle reveals on screen is printed expanded.
+// The PDF has no toggles, so they are printed expanded. Emphasis items only point to their concepts and quote the cited
+// transcript line: the concept text is already printed in its own section.
 function PrintNote({ document, course, load }) {
   const markdown = (text) => <NoteMarkdown text={text} course={course} definitions={document.definitions} print />;
   const concepts = document.sections.filter((section) => section.kind === 'concept');
   return <div className="note-print"><p className="note-eyebrow">{course} · 시험 대비 노트</p>
     {markdown(document.text.slice(0, document.sections[0]?.start ?? document.text.length))}
-    {document.sections.map((section) => <section key={section.id}>{section.kind === 'emphasis'
+    {document.sections.map((section) => <section key={section.id} id={`print-${section.id}`}>{section.kind === 'emphasis'
       ? <EmphasisSection section={section} concepts={concepts} markdown={markdown} load={load} print /> : markdown(section.text)}</section>)}
   </div>;
 }
