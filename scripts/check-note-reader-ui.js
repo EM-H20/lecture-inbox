@@ -98,11 +98,14 @@ $$
     await p.emulateMedia({media:'print'});
     const sheet=p.locator('.note-print');
     check(!await reader.isVisible(),'Reader controls printed');
-    // Everything a toggle reveals on screen is printed expanded: the linked concept and the transcript excerpt.
+    // An emphasis item prints a pointer to its concept and only the cited transcript line, so nothing is printed twice.
     const printedItem=sheet.locator('.note-emphasis-item').filter({hasText:'수온은 단위까지 기억'});
-    check(await printedItem.getByText('수온은 구십에서 구십오도',{exact:false}).isVisible(),'Transcript excerpt missing from print');
-    check(await printedItem.getByText('앞 발언',{exact:false}).isVisible(),'Transcript context missing from print');
-    check(await printedItem.getByText('분산과 용해는 다릅니다',{exact:false}).isVisible(),'Linked concept missing from print');
+    await printedItem.getByText('수온은 구십에서 구십오도',{exact:false}).waitFor();
+    check(await sheet.getByText('앞 발언',{exact:false}).count()===0,'Transcript context printed');
+    check(await sheet.getByText('분산과 용해는 다릅니다',{exact:false}).count()===1,'Concept text not printed exactly once');
+    const pointer=printedItem.getByRole('link',{name:'개념 1. 개념과 수식',exact:true});
+    check(await pointer.isVisible(),'Concept pointer missing from print');
+    check(await sheet.locator(await pointer.getAttribute('href')).getByText('분산과 용해는 다릅니다',{exact:false}).isVisible(),'Concept pointer does not lead to its section');
     check(await sheet.getByRole('heading',{name:'교수님 강조',exact:true}).isVisible(),'Emphasis heading missing from print');
     check(await sheet.getByRole('heading',{name:'추출을 이해하기',exact:true}).isVisible(),'Note title missing from print');
     check(await sheet.getByText('음료가 아닌 추출수입니다.',{exact:false}).isVisible(),'Answer missing from print');
